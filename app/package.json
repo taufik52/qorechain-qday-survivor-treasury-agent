@@ -1,0 +1,31 @@
+{
+  "name": "app",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "A Foundry project for the QoreChain EVM, with a helper that opens the EVM authorisation window.",
+  "scripts": {
+    "forge-std": "forge install foundry-rs/forge-std --no-git",
+    "build": "forge build",
+    "test": "forge test",
+    "window": "tsx --env-file=.env scripts/window.ts",
+    "deploy:testnet": "forge script script/TreasuryVault.s.sol --rpc-url qorechain_testnet --broadcast",
+    "typecheck": "tsc --noEmit",
+    "agent": "tsx --env-file=.env agent/index.ts",
+    "drill": "tsx --env-file=.env scripts/drill.ts",
+    "fund-router": "tsx --env-file=.env scripts/fund-router.ts"
+  },
+  "dependencies": {
+    "@cosmjs/stargate": "^0.39.0",
+    "@openzeppelin/contracts": "^5.4.0",
+    "@qorechain/evm": "^0.14.0",
+    "@qorechain/sdk": "^0.14.0",
+    "protobufjs": "^7.5.4"
+  },
+  "devDependencies": {
+    "@types/node": "^22.7.5",
+    "tsx": "^4.19.0",
+    "typescript": "^5.6.3",
+    "viem": "^2.0.0"
+  }
+}
