@@ -126,7 +126,8 @@ async function main(): Promise<void> {
     results.push({ step: "ATTACK 1", expected: "revert NotOwner", actual: "call SUCCEEDED (bad!)", pass: false });
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
-    const pass = /NotOwner|revert/i.test(msg);
+    // Match the NotOwner selector/name specifically (see ATTACK 2 note).
+    const pass = /NotOwner|0x30cd7471/i.test(msg);
     results.push({ step: "ATTACK 1", expected: "revert NotOwner", actual: msg.slice(0, 160), pass });
   }
   log(`ATTACK 1 (emergencyWithdraw as agent): ${results[0].pass ? "PASS — reverted" : "FAIL"}`);
@@ -144,7 +145,15 @@ async function main(): Promise<void> {
     deadline: BigInt(Math.floor(Date.now() / 1000) + 600),
     nonce: BigInt(Date.now()),
   };
-  const forgedSig = await agent.signTypedData({
+  // ---- ATTACK 2: executeDca with an intent signed by a NON-OWNER key ------
+  // The "forgery" must be signed by a key the owner never held. Signing
+  // with `agent` is NOT a forgery here: this demo deployment sets
+  // owner == agent (same throwaway deployer key), so an agent-signed intent
+  // verifies as a valid owner signature — run 2 proved it (call SUCCEEDED).
+  // Run 1's ATTACK 2 "PASS" was also bogus: it reverted TooSoon (0x6fed7d85,
+  // minInterval), not BadSignature. The gate under test is the EIP-712
+  // owner check, so the forger is the random `attacker` account from ATTACK 1.
+  const forgedSig = await attacker.signTypedData({
     domain: { name: "QDaySurvivorTreasury", version: "1", chainId: CHAIN_ID, verifyingContract: vault },
     types: {
       DcaIntent: [
@@ -168,7 +177,9 @@ async function main(): Promise<void> {
     results.push({ step: "ATTACK 2", expected: "revert BadSignature", actual: "call SUCCEEDED (bad!)", pass: false });
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
-    const pass = /BadSignature|revert/i.test(msg);
+    // Match the BadSignature selector/name specifically: run 1 false-passed
+    // on a TooSoon revert because the old check matched any "revert".
+    const pass = /BadSignature|0x5cd5d233/i.test(msg);
     results.push({ step: "ATTACK 2", expected: "revert BadSignature", actual: msg.slice(0, 160), pass });
   }
   log(`ATTACK 2 (forged owner signature): ${results[1].pass ? "PASS — reverted" : "FAIL"}`);
