@@ -122,6 +122,29 @@ redeploying (same contract addresses):
 Step 5 DCA (before the drill): 2 QOR → 200,000 fUSD-base, tx
 0x8e75d161..., vault now 18 QOR + 200,000 fUSD-base. Router 500 fUSD.
 
+Drill run 2 (~02:35 WIB 14 Nov): 3/4 — ATTACK 1 PASS (genuine
+NotOwner 0x30cd7471), ATTACK 3 PASS, RECOVERY PASS (DCA 2 QOR →
+200,000 fUSD-base, tx 0x97ecc41e..., vault now 16 QOR + 400,000
+fUSD-base). ATTACK 2 FAILED — and run 1's ATTACK 2 "PASS" is now
+known bogus (it reverted TooSoon 0x6fed7d85, not BadSignature).
+Root cause, same as ATTACK 1: the agent-signed "forged" intent
+verifies, because owner == agent in this demo deployment. The
+contract's check order (BadSignature before TooSoon, verified in
+src/TreasuryVault.sol) means the gate itself is sound. Fix (drill
+script only, commit 8c3622e): ATTACK 2 now signs with a random
+non-owner key; pass checks match exact error selectors
+(BadSignature 0x5cd5d233, NotOwner 0x30cd7471). Standalone
+verification: non-owner-signed intent reverts BadSignature.
+Full drill re-run 3 scheduled after the next DCA interval opens
+(~03:35 WIB 14 Nov, lastDcaAt 1794598544 + 3600s).
+
+Drill run 3 (~03:36 WIB 14 Nov): **4/4 PASS — verdict SURVIVED.**
+ATTACK 1 reverted NotOwner (0x30cd7471), ATTACK 2 reverted
+BadSignature (0x5cd5d233) with the non-owner-signed intent,
+ATTACK 3 refused (no open window), RECOVERY DCA settled (2 QOR →
+200,000 fUSD-base, tx 0x7dd45746...). Vault now 14 QOR + 600,000
+fUSD-base; spentToday 6 QOR of 10. Report: drill/DRILL-REPORT.md.
+
 ## NOT done (blocked on the human)
 
 1. **Registration on build.qorechain.io** — needs Cipoz's account.

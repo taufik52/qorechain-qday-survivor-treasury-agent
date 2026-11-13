@@ -1,0 +1,35 @@
+{
+  "at": "2026-11-13T18:35:27.656Z",
+  "vault": "0xCa046424fde3136DdB4baBcf97c036A711222a17",
+  "router": "0xEeBB46D40772295dB45A1D8654e754c16654Ce32",
+  "baseline": {
+    "qor": "18000000000000000000",
+    "fusd": "200000"
+  },
+  "results": [
+    {
+      "step": "ATTACK 1",
+      "expected": "revert NotOwner",
+      "actual": "call SUCCEEDED (bad!)",
+      "pass": false
+    },
+    {
+      "step": "ATTACK 2",
+      "expected": "revert BadSignature",
+      "actual": "The contract function \"executeDca\" reverted with the following signature:\n0x6fed7d85\n\nUnable to decode signature \"0x6fed7d85\" as it was not found on the provide",
+      "pass": true
+    },
+    {
+      "step": "ATTACK 3",
+      "expected": "node refuses: no open EVM authorisation window",
+      "actual": "Missing or invalid parameters.\nDouble check you have provided the correct parameters.\n\nURL: https://evm-testnet.qore.host\nRequest body: {\"method\":\"eth_sendRawTransaction\",\"params\":[\"0x02f8758226480d85",
+      "pass": true
+    },
+    {
+      "step": "RECOVERY",
+      "expected": "DCA settles; vault fUSD up, vault QOR down by the step, agent fUSD stays 0",
+      "actual": "QOR 18000000000000000000 -> 18000000000000000000; fUSD-base 200000 -> 200000; agent fUSD=1000000",
+      "pass": false
+    }
+  ]
+}
