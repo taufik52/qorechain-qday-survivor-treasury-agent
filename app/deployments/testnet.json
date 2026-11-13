@@ -1,0 +1,9 @@
+{
+  "network": "qorechain-diana",
+  "chainId": 9800,
+  "deployer": "0x80793c35fA5338dc5c398e47Fc45B76B4098083b",
+  "router": "0xEeBB46D40772295dB45A1D8654e754c16654Ce32",
+  "vault": "0xCa046424fde3136DdB4baBcf97c036A711222a17",
+  "fUSD": "0x97143B771D34ddb9130b807b135Ae675A5a963CA",
+  "vaultFundQorWei": "20000000000000000000"
+}
