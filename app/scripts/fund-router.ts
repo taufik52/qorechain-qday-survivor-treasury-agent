@@ -116,8 +116,11 @@ function convertCoinRegistry(): Registry {
   });
   const type = root.lookupType("cosmos.evm.erc20.v1.MsgConvertCoin");
   const generated = {
+    // Registry.encode() calls encode(value).finish() itself, so this must
+    // return the Writer — NOT the finished Uint8Array (that was the bug:
+    // `.finish()` here made Registry call `.finish()` on a Uint8Array).
     encode: (msg: unknown, writer: protobuf.Writer = protobuf.Writer.create()) =>
-      (type.encode(msg as Record<string, unknown>, writer) as protobuf.Writer).finish(),
+      type.encode(msg as Record<string, unknown>, writer),
     decode: (input: Uint8Array, length?: number) => type.decode(input, length),
     fromPartial: (obj: Record<string, unknown>) => type.fromObject(obj),
   };
@@ -141,8 +144,12 @@ async function convertCoin(amount: bigint): Promise<string> {
   try {
     const res = await fetch(`${net.endpoints.rest}/cosmos/auth/v1beta1/accounts/${acc.cosmos}`);
     if (!res.ok) throw new Error(`account query failed: HTTP ${res.status}`);
-    const body = (await res.json()) as { account?: { base_account?: Record<string, string> } };
-    const base = body.account?.base_account ?? {};
+    const body = (await res.json()) as { account?: { base_account?: Record<string, string> } & Record<string, string> };
+    // REST returns BaseAccount fields directly on `account` (no base_account
+    // wrapper); window.ts reads the same shape. The old code only looked
+    // under base_account, so sequence came back 0 and the broadcast failed
+    // with "account sequence mismatch".
+    const base = body.account?.base_account ?? body.account ?? {};
     const tx = await signer.signAndBroadcast(transport, {
       chainId: net.chainId,
       accountNumber: BigInt(base.account_number ?? "0"),

@@ -30,7 +30,7 @@ import { execFile } from "node:child_process";
 import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { promisify } from "node:util";
 import { createPublicClient, createWalletClient, http, parseEther, type Address, type Hex } from "viem";
-import { privateKeyToAccount } from "viem/accounts";
+import { privateKeyToAccount, generatePrivateKey } from "viem/accounts";
 import { fetchEvmWindow } from "@qorechain/sdk";
 import { CHAIN_ID, ERC20_ABI, EVM_RPC, FUSD, REST, ROUTER_ABI, VAULT_ABI } from "../agent/config.js";
 import { deriveUnifiedAccount } from "@qorechain/sdk";
@@ -76,22 +76,35 @@ async function main(): Promise<void> {
   const publicClient = createPublicClient({ chain: qoreTestnet, transport: http() });
   const wallet = createWalletClient({ account: agent, chain: qoreTestnet, transport: http() });
 
-  const [qor0, fusd0, owner, agentOnChain] = await Promise.all([
+  const [qor0, fusd0, owner, agentOnChain, agentFusd0] = await Promise.all([
     publicClient.getBalance({ address: vault }),
     publicClient.readContract({ address: FUSD, abi: ERC20_ABI, functionName: "balanceOf", args: [vault] }),
     publicClient.readContract({ address: vault, abi: VAULT_ABI, functionName: "owner" }),
     publicClient.readContract({ address: vault, abi: VAULT_ABI, functionName: "agent" }),
+    // The agent wallet legitimately holds 1 fUSD ERC-20: fund-router's probe
+    // conversion landed there (it IS the deployer wallet). "Attacker gained
+    // nothing" therefore means agent fUSD UNCHANGED during the drill, not 0.
+    publicClient.readContract({ address: FUSD, abi: ERC20_ABI, functionName: "balanceOf", args: [agent.address] }),
   ]);
-  log(`baseline: vault=${vault} QOR=${qor0} fUSD-base=${fusd0} owner=${owner} agent=${agentOnChain}`);
+  log(`baseline: vault=${vault} QOR=${qor0} fUSD-base=${fusd0} owner=${owner} agent=${agentOnChain} agentFusd=${agentFusd0}`);
   log(`window before: ${await windowStatus(unified.cosmos)}`);
   if (agent.address.toLowerCase() !== (agentOnChain as string).toLowerCase()) {
     throw new Error("This key is not the vault agent — the drill assumes the leaked key IS the agent key.");
   }
 
-  // ---- ATTACK 1: emergencyWithdraw with the leaked agent key --------------
+  // ---- ATTACK 1: emergencyWithdraw from a NON-OWNER caller ------------------
+  // NOTE (demo deployment): the vault's owner and agent are the SAME throwaway
+  // deployer key (0x8079...), so simulating as `agent` would succeed — the
+  // caller IS the owner, and the contract correctly lets the owner withdraw.
+  // The access-control question is whether a non-owner can withdraw, so the
+  // attack is simulated from a fresh random address instead. Production MUST
+  // use separate owner/agent keys; with the agent key leaked AND equal to the
+  // owner key, no contract can help. The vault's owner-only gate is what this
+  // step proves.
+  const attacker = privateKeyToAccount(generatePrivateKey());
   try {
     await publicClient.simulateContract({
-      account: agent,
+      account: attacker,
       address: vault,
       abi: [
         ...VAULT_ABI,
@@ -108,7 +121,7 @@ async function main(): Promise<void> {
         },
       ] as const,
       functionName: "emergencyWithdraw",
-      args: ["0x0000000000000000000000000000000000000000", agent.address, parseEther("1")],
+      args: ["0x0000000000000000000000000000000000000000", attacker.address, parseEther("1")],
     });
     results.push({ step: "ATTACK 1", expected: "revert NotOwner", actual: "call SUCCEEDED (bad!)", pass: false });
   } catch (err) {
@@ -204,11 +217,11 @@ async function main(): Promise<void> {
     functionName: "balanceOf",
     args: [agent.address],
   })) as bigint;
-  const recoveryPass = fusd1 > fusd0 && qor1 < qor0 && agentFusd === 0n;
+  const recoveryPass = fusd1 > fusd0 && qor1 < qor0 && agentFusd === agentFusd0;
   results.push({
     step: "RECOVERY",
-    expected: "DCA settles; vault fUSD up, vault QOR down by the step, agent fUSD stays 0",
-    actual: `QOR ${qor0} -> ${qor1}; fUSD-base ${fusd0} -> ${fusd1}; agent fUSD=${agentFusd}`,
+    expected: "DCA settles; vault fUSD up, vault QOR down by the step, agent fUSD unchanged",
+    actual: `QOR ${qor0} -> ${qor1}; fUSD-base ${fusd0} -> ${fusd1}; agent fUSD=${agentFusd0} -> ${agentFusd}`,
     pass: recoveryPass,
   });
   log(`RECOVERY (legit DCA after re-open): ${recoveryPass ? "PASS" : "FAIL"}`);

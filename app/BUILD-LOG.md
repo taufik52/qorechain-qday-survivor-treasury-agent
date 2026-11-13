@@ -78,17 +78,61 @@ Agents, QoreChain Build Before Q Day (deadline 2 Dec 2026).
 | `npm run window -- status` | live read OK (account, PQC not registered, no window) |
 | `forge script` dry-run (testnet RPC) | simulation complete; `deployments/testnet.json` written (dry-run addresses — NOT final; the real broadcast writes the real ones after the deployer nonce advances) |
 
+## Deploy night 14 Nov 2026 (01:21–01:35 WIB) — repairs after deploy.sh exit 1
+
+Deploy.sh ran after the faucet claim. Contracts live (Router
+0xEeBB46D40772295dB45A1D8654e754c16654Ce32, Vault
+0xCa046424fde3136DdB4baBcf97c036A711222a17, fUSD
+0x97143B771D34ddb9130b807b135Ae675A5a963CA); PQC key registered; window
+opened 1200 blocks / 10 txs. Then three failures, all fixed without
+redeploying (same contract addresses):
+
+1. **Vault funding tx dropped by RPC** — `deposit()` 20 QOR
+   (0x3e1b907d..., nonce 4) never mined; Vault QOR was 0.
+   `forge script --resume` first failed: window value budget left
+   (6,933,548 uqor) < 20,006,649 uqor needed. Opened a new window with
+   `QORE_WINDOW_MAX_UQOR=30000000` — but opening advanced the EVM nonce
+   4→5, so the signed deposit tx went stale ("nonce too low"). Fix:
+   fresh `cast send <vault> "deposit()" --value 20ether` → tx
+   0x807c0a47..., status 1. Vault QOR verified on-chain = 20 QOR.
+2. **fund-router protobuf bug** — `Registry.encode` calls
+   `encode(value).finish()` itself, but the custom `generated.encode`
+   already returned `.finish()` (Uint8Array) → `type.encode(...).finish
+   is not a function`. Fix: return the Writer (no `.finish()`).
+   Second bug in the same file: the account query read
+   `body.account.base_account`, but REST returns BaseAccount fields
+   directly on `account` → sequence 0 ("account sequence mismatch,
+   expected 6, got 0"). Fix: `base_account ?? account` (same shape
+   window.ts already reads). Probe 1 fUSD converted and landed
+   (tx B1644065...), rest converted, approve + fund succeeded —
+   router verified on-chain holding 500 fUSD.
+3. **Drill verdict FAILED on first run (2/4)** — ATTACK 2 + ATTACK 3
+   passed. ATTACK 1 "failed" only because this demo deployment sets
+   owner == agent (same throwaway deployer key), so the simulated
+   `emergencyWithdraw` as agent legitimately succeeded (caller IS the
+   owner). RECOVERY "failed" because the agent correctly skipped the
+   DCA (minInterval 3600s not yet elapsed) and because the check
+   demanded agent fUSD == 0 while the probe conversion legitimately
+   left 1 fUSD in the deployer/agent wallet. Fixes (drill script
+   only, contract untouched): ATTACK 1 now simulates from a fresh
+   random non-owner address; RECOVERY now requires agent fUSD
+   *unchanged* from baseline. Re-run scheduled after the DCA
+   interval opens (~02:35 WIB 14 Nov).
+
+Step 5 DCA (before the drill): 2 QOR → 200,000 fUSD-base, tx
+0x8e75d161..., vault now 18 QOR + 200,000 fUSD-base. Router 500 fUSD.
+
 ## NOT done (blocked on the human)
 
-1. **Faucet claim** — needs Cipoz's dashboard sign-in (see README).
-2. **Real broadcast** — `deploy.sh` is ready; needs funded deployer.
-3. **fUSD conversion + router funding** — `npm run fund-router`, after (1).
-4. **First live DCA step + live drill** — after (2) and (3).
-5. **Registration on build.qorechain.io** — needs Cipoz's account.
-6. **Submission** — before 2 Dec 2026, only with Cipoz's approval.
-7. **Q-Day Drill (official)** — joined from the fest page; the drill
+1. **Registration on build.qorechain.io** — needs Cipoz's account.
+2. **Submission** — before 2 Dec 2026, only with Cipoz's approval.
+3. **Q-Day Drill (official)** — joined from the fest page; the drill
    script here is the rehearsal. (No separate drill signup URL was found
    on the fest homepage — check the fest page / Discord when registering.)
+
+Done on deploy night 14 Nov (see section above): faucet claim,
+real broadcast, fUSD conversion + router funding, first live DCA step.
+Drill re-run pending the DCA minInterval (~02:35 WIB 14 Nov).
 
 ## Decisions and caveats (honest)
 
