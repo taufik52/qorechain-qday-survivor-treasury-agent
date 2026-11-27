@@ -9,20 +9,17 @@ Everything lives in `app/` (scaffolded with `create-qorechain-dapp`
 0.14.0, foundry template). Read `app/README.md` for the full picture and
 `app/BUILD-LOG.md` for verification evidence.
 
-## Status — 14 Nov 2026 ~01:20 WIB
+## Status — 14 Nov 2026 ~03:37 WIB (deploy live)
 
 - Contracts + 21 Foundry tests (21/21 pass) + TS agent + drill + docs: **DONE**
-- Testnet deploy: **READY, NOT broadcast** — blocked on the faucet claim
+- Testnet deploy: **DONE, live 14 Nov ~03:37 WIB** — Router `0xEeBB46D40772295dB45A1D8654e754c16654Ce32`, Vault `0xCa046424fde3136DdB4baBcf97c036A711222a17`, fUSD `0x97143B771D34ddb9130b807b135Ae675A5a963CA`
+- Vault state after DCA drill run-3 (4/4 SURVIVED): **14 QOR + 600.000 fUSD-base**
 - Deployer (throwaway testnet-only): EVM `0x80793c35fA5338dc5c398e47Fc45B76B4098083b`,
-  qor1 `qor1spuncd062vudchpe3erlc3dhddqfszpml5nxrp` — balance **0 QOR**
+  qor1 `qor1spuncd062vudchpe3erlc3dhddqfszpml5nxrp`
 
 ## Cipoz: satu langkah yang cuma lu bisa
 
-Klaim faucet di https://dashboard.qorechain.io/faucet (sign-in dulu),
-paste alamat `qor1spuncd062vudchpe3erlc3dhddqfszpml5nxrp`, klik
-**Request Tokens** (100 QOR + 1000 fUSD + 0.5 fETH + 0.02 fBTC).
-Lalu jalankan `cd app && ./deploy.sh` (atau suruh gua jalanin) — itu
-register kunci ML-DSA-87, buka EVM window, deploy 2 kontrak, fund router,
-jalanin 1 langkah DCA, dan jalanin Q-Day Drill. Setelah itu: daftar di
-https://build.qorechain.io, ikut Workshop 2 hari ini 19:00 WIB, submit
-sebelum 2 Des 2026.
+Faucet + deploy sudah selesai 14 Nov. Yang tersisa: daftar di
+https://build.qorechain.io lalu submit proyek ini sebelum
+2 Des 2026 23:59 UTC (3 Des 06:59 WIB), memakai URL repo ini +
+isi SUBMISSION.md.
